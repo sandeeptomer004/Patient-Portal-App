@@ -342,11 +342,11 @@ export function DoctorSelectionScreen({
   }, [doctorsForSpecialty, search, activeFilter]);
 
   const filterChips = [
-    { id: 'all', label: 'All Doctors', icon: 'medical_services' },
-    { id: 'opd', label: 'OPD Visit', icon: 'domain' },
-    { id: 'today', label: 'Available Today', icon: 'ecg_heart' },
-    { id: 'tele', label: 'Teleconsult', icon: 'videocam' },
-    { id: 'top', label: 'Top Rated', icon: 'hotel_class' },
+    { id: 'all', label: 'All Doctors', icon: 'medical_services', color: 'text-[#046C4E]' },
+    { id: 'opd', label: 'OPD Visit', icon: 'domain', color: 'text-[#1D63B8]' },
+    { id: 'today', label: 'Available Today', icon: 'ecg_heart', color: 'text-[#D93025]' },
+    { id: 'tele', label: 'Teleconsult', icon: 'videocam', color: 'text-[#4F46E5]' },
+    { id: 'top', label: 'Top Rated', icon: 'hotel_class', color: 'text-[#D97706]' },
   ] as const;
 
   return (
@@ -413,45 +413,41 @@ export function DoctorSelectionScreen({
           </div>
         </div>
 
-        {/* Horizontal Filter Chips */}
-        <div className="w-full overflow-x-auto no-scrollbar py-2 px-5 flex items-stretch gap-2.5">
-          {filterChips.map((chip) => {
-            const active = activeFilter === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => setActiveFilter(chip.id)}
-                className={`relative shrink-0 flex flex-col items-center justify-between min-w-[76px] px-3 pt-2.5 pb-2 rounded-2xl active:scale-95 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-white text-[#031e2b] ring-2 ring-[#C5221F]/90 shadow-[0_2px_12px_rgba(197,34,31,0.12)]'
-                    : 'bg-white/80 text-[#546882] ring-1 ring-[#bec9c6]/30 hover:bg-white'
-                }`}
-              >
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center mb-1 ${
+        {/* Filter Tabs Bar matching Book Test & Packages, Vital Tracker, Bills & Medical Records */}
+        <div className="px-4 pt-2 bg-gradient-to-r from-[#EEF4FB] via-[#F1F3FC] to-[#FCEEEB]">
+          <div className="flex items-stretch gap-1 overflow-x-auto no-scrollbar">
+            {filterChips.map((chip) => {
+              const active = activeFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setActiveFilter(chip.id)}
+                  className={`relative flex-1 min-w-[78px] pt-2.5 pb-2 px-1.5 flex flex-col items-center justify-center gap-1 rounded-t-2xl transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#C5221F]/10 text-[#C5221F]'
-                      : chip.id === 'top'
-                      ? 'bg-[#e9f5ff] text-amber-500'
-                      : 'bg-[#e9f5ff] text-[#546882]'
+                      ? 'bg-white shadow-[0_-2px_10px_rgba(11,43,78,0.04)]'
+                      : 'bg-transparent hover:bg-white/40'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[20px]">{chip.icon}</span>
-                </div>
-                <span
-                  className={`text-[12px] leading-tight mb-1.5 whitespace-nowrap ${
-                    active ? 'text-[#031e2b] font-bold' : 'text-[#546882] font-medium'
-                  }`}
-                >
-                  {chip.label}
-                </span>
-                <span
-                  className={`w-7 h-1 rounded-full ${active ? 'bg-[#C5221F]' : 'bg-transparent'}`}
-                />
-              </button>
-            );
-          })}
+                  <span className={`material-symbols-outlined text-[20px] ${chip.color}`}>
+                    {chip.icon}
+                  </span>
+                  <span
+                    className={`text-[11px] leading-tight whitespace-nowrap text-center ${
+                      active ? 'font-bold text-[#0D1B2A]' : 'font-medium text-[#475569]'
+                    }`}
+                  >
+                    {chip.label}
+                  </span>
+                  <span
+                    className={`h-[2.5px] w-5 rounded-full mt-0.5 transition-opacity ${
+                      active ? 'bg-[#D93025] opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Doctors List */}
