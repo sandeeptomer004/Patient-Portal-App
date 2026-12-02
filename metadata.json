@@ -1,0 +1,6 @@
+{
+  "name": "Woodlands Hospital - Patient Portal",
+  "description": "Patient portal for Woodlands Multispeciality Hospital featuring mobile/mPIN/OTP sign-in, quick UHID registration, doctor appointment booking, digital OPD e-tokens, lab reports, vital trackers, and WalleTree wallet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
