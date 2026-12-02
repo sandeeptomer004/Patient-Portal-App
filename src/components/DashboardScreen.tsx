@@ -28,13 +28,11 @@ export function DashboardScreen({
   onSwitchPatient,
   campus,
   onCampusChange,
-  walletBalance,
   appointments,
   newReportsCount,
   onOpenDrawer,
   onNavigate,
   onViewPass,
-  onOpenTopUp,
   onPromptLogin,
   onNotify,
 }: DashboardScreenProps) {
@@ -49,11 +47,6 @@ export function DashboardScreen({
     }, 3500);
     return () => clearInterval(timer);
   }, []);
-
-  const formattedWallet = new Intl.NumberFormat('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(walletBalance);
 
   const dateRank = (label: string) => {
     const match = label.match(/\b(\d{1,2})\b/);
@@ -84,6 +77,18 @@ export function DashboardScreen({
           </div>
 
           <div className="flex items-center gap-1 shrink-0 relative">
+            <button
+              type="button"
+              aria-label="My WalleTree"
+              title="My WalleTree"
+              onClick={() => {
+                setShowNotifications(false);
+                onNavigate('billing-wallet');
+              }}
+              className="w-10 h-10 flex items-center justify-center rounded-full text-[#0b1c31] hover:bg-[#d4e3ff]/40 active:scale-95 transition-all cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+            </button>
             <button
               type="button"
               aria-label="Notifications"
@@ -329,56 +334,6 @@ export function DashboardScreen({
                 </button>
               </div>
             )}
-
-            {/* My WalleTree Balance Card */}
-            <div className="relative w-full rounded-xl overflow-hidden bg-gradient-to-r from-[#FFF9F2] via-white to-[#FFF4E5] border border-[#D8E3EF] py-3 px-4 shadow-[0_2px_8px_rgba(11,43,78,0.04)] flex items-center justify-between gap-3">
-              <div
-                onClick={() => onNavigate('billing-wallet')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && onNavigate('billing-wallet')}
-                className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
-              >
-                <div className="w-9 h-9 rounded-lg bg-[#FFF4E5] text-[#B45309] flex items-center justify-center shrink-0 border border-[#D8E3EF]/70">
-                  <span className="material-symbols-outlined material-symbols-filled text-[20px]">
-                    account_balance_wallet
-                  </span>
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[11px] font-semibold text-[#546882] uppercase tracking-wider">
-                    My WalleTree
-                  </span>
-                  {isGuest ? (
-                    <span className="text-[12.5px] font-semibold text-[#001630] leading-tight mt-0.5 truncate">
-                      Sign in for 1-Tap Wallet
-                    </span>
-                  ) : (
-                    <span className="text-[16px] font-bold text-[#001630] tracking-tight leading-tight mt-0.5 truncate tabular-nums">
-                      ₹ {formattedWallet}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={
-                  isGuest
-                    ? () =>
-                        onPromptLogin(
-                          'Sign In to Access My WalleTree',
-                          'Log in to view your WalleTree balance, top up funds, and pay for consultations in 1 tap.',
-                          'billing-wallet'
-                        )
-                    : onOpenTopUp
-                }
-                className="h-8 px-3 rounded-lg bg-[#001630] hover:bg-[#125db2] text-white text-[12px] font-semibold flex items-center gap-1 shadow-sm active:scale-95 transition-all shrink-0 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[15px] font-bold">
-                  {isGuest ? 'lock' : 'add'}
-                </span>
-                <span>{isGuest ? 'Unlock' : 'Top Up'}</span>
-              </button>
-            </div>
 
             {/* Compact Booking Card (0 bookings) OR My Booking Section (>= 1 booking) */}
             {!upcomingApt ? (

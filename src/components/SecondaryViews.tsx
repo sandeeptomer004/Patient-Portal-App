@@ -445,7 +445,7 @@ export function BillingWalletView({
             className="h-11 px-5 rounded-xl bg-white text-[#001630] font-bold text-[13px] flex items-center justify-center gap-1.5 shadow-sm hover:bg-[#eff3ff] active:scale-95 transition-all cursor-pointer shrink-0"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
-            <span>Add Funds</span>
+            <span>Top Up</span>
           </button>
         </div>
 
