@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { HEALTH_PACKAGES } from '../data/hospitalData';
 import {
   AppScreen,
   AppointmentRecord,
+  LabBookingRecord,
+  LabItemCategory,
   LabReportItem,
   PatientProfile,
   PrescriptionItem,
@@ -57,155 +59,487 @@ function SubViewHeader({
 }
 
 /* 1. Bookings Hub */
+type BookingFilterTab = 'all' | 'doctor' | LabItemCategory;
+
 export function BookingsHubView({
   patient,
   appointments,
+  labBookings,
   onBack,
   onOpenDrawer,
   onViewPass,
+  onViewLabPass,
   onCancelAppointment,
+  onCancelLabBooking,
   onBookNew,
+  onBookLab,
 }: {
   patient: PatientProfile;
   appointments: AppointmentRecord[];
+  labBookings: LabBookingRecord[];
   onBack: () => void;
   onOpenDrawer: () => void;
   onViewPass: (apt: AppointmentRecord) => void;
+  onViewLabPass: (booking: LabBookingRecord) => void;
   onCancelAppointment: (id: string) => void;
+  onCancelLabBooking: (id: string) => void;
   onBookNew: () => void;
+  onBookLab: () => void;
 }) {
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
-  const filtered = appointments.filter((a) =>
-    tab === 'upcoming' ? a.status === 'Confirmed' : a.status !== 'Confirmed'
-  );
+  const [statusTab, setStatusTab] = useState<'upcoming' | 'past'>('upcoming');
+  const [categoryTab, setCategoryTab] = useState<BookingFilterTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [visitFilter, setVisitFilter] = useState<'all' | 'home' | 'hospital'>('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
+
+  const q = searchQuery.trim().toLowerCase();
+
+  const filteredAppointments = useMemo(() => {
+    if (categoryTab !== 'all' && categoryTab !== 'doctor') return [];
+    if (visitFilter === 'home') return [];
+    return appointments.filter((a) => {
+      const statusOk =
+        statusTab === 'upcoming' ? a.status === 'Confirmed' : a.status !== 'Confirmed';
+      if (!statusOk) return false;
+      if (!q) return true;
+      return (
+        a.doctor.name.toLowerCase().includes(q) ||
+        a.doctor.specialty.toLowerCase().includes(q) ||
+        a.patient.name.toLowerCase().includes(q) ||
+        a.ref.toLowerCase().includes(q)
+      );
+    });
+  }, [appointments, categoryTab, q, statusTab, visitFilter]);
+
+  const filteredLabBookings = useMemo(() => {
+    if (categoryTab === 'doctor') return [];
+    return labBookings.filter((b) => {
+      const statusOk =
+        statusTab === 'upcoming' ? b.status === 'Scheduled' : b.status !== 'Scheduled';
+      if (!statusOk) return false;
+      if (visitFilter !== 'all' && b.collectionType !== visitFilter) return false;
+      if (
+        categoryTab !== 'all' &&
+        b.primaryCategory !== categoryTab &&
+        !b.items.some((item) => item.category === categoryTab)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        b.title.toLowerCase().includes(q) ||
+        b.ref.toLowerCase().includes(q) ||
+        b.locationLabel.toLowerCase().includes(q) ||
+        b.patient.name.toLowerCase().includes(q) ||
+        b.items.some((item) => item.title.toLowerCase().includes(q))
+      );
+    });
+  }, [categoryTab, labBookings, q, statusTab, visitFilter]);
+
+  const totalUpcomingCount =
+    appointments.filter((a) => a.status === 'Confirmed').length +
+    labBookings.filter((b) => b.status === 'Scheduled').length;
+  const totalPastCount =
+    appointments.filter((a) => a.status !== 'Confirmed').length +
+    labBookings.filter((b) => b.status !== 'Scheduled').length;
+
+  const totalShown = filteredAppointments.length + filteredLabBookings.length;
 
   return (
-    <div className="min-h-screen bg-[#f9f9ff] text-[#0b1c31] flex flex-col pb-28">
+    <div className="min-h-screen bg-[#F4F7FB] text-[#0D1B2A] flex flex-col pb-28">
       <SubViewHeader
-        title="My Appointments"
+        title="My Bookings"
         onBack={onBack}
         onOpenDrawer={onOpenDrawer}
         patient={patient}
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-5 pt-4 space-y-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="inline-flex p-1 bg-[#eff3ff] rounded-xl">
-            <button
-              type="button"
-              onClick={() => setTab('upcoming')}
-              className={`px-4 py-2 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
-                tab === 'upcoming' ? 'bg-white text-[#001630] shadow-xs' : 'text-[#546882]'
-              }`}
-            >
-              Upcoming ({appointments.filter((a) => a.status === 'Confirmed').length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('past')}
-              className={`px-4 py-2 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
-                tab === 'past' ? 'bg-white text-[#001630] shadow-xs' : 'text-[#546882]'
-              }`}
-            >
-              Past / Cancelled ({appointments.filter((a) => a.status !== 'Confirmed').length})
-            </button>
+      <div className="w-full max-w-4xl mx-auto">
+        {/* Search & Filter Input matching Book Test & Packages */}
+        <div className="px-4 pt-4 pb-3 space-y-3">
+          <div className="relative">
+            <div className="flex items-center h-12 rounded-2xl bg-white border border-[#94A3B8]/60 focus-within:border-[#057A55] focus-within:ring-2 focus-within:ring-[#057A55]/15 px-3.5 gap-2.5 shadow-xs transition-all">
+              <span className="material-symbols-outlined text-[20px] text-[#334155]">search</span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search doctors, tests, profiles, packages..."
+                className="flex-1 bg-transparent text-[13.5px] font-medium text-[#0D1B2A] placeholder:text-[#64748B] focus:outline-none min-w-0"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                  className="text-[#64748B] hover:text-[#0D1B2A] cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]">close</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Filter bookings"
+                onClick={() => setShowFilterMenu((v) => !v)}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                  visitFilter !== 'all'
+                    ? 'bg-[#1D63B8] text-white'
+                    : 'bg-[#EAF3FF] text-[#1D63B8] hover:bg-[#dcebfa]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">tune</span>
+              </button>
+            </div>
+
+            {showFilterMenu && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setShowFilterMenu(false)} />
+                <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-2xl shadow-xl border border-[#E2E8F0] py-1.5 z-30">
+                  {[
+                    { id: 'all' as const, label: 'All Visit Types' },
+                    { id: 'home' as const, label: 'Home Sample Visit Only' },
+                    { id: 'hospital' as const, label: 'Hospital / Lab Visit Only' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setVisitFilter(opt.id);
+                        setShowFilterMenu(false);
+                      }}
+                      className={`w-full text-left px-3.5 py-2 text-[12.5px] font-semibold flex items-center justify-between hover:bg-[#F4F7FB] cursor-pointer ${
+                        visitFilter === opt.id ? 'text-[#057A55] bg-[#EFFAF5]' : 'text-[#0D1B2A]'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {visitFilter === opt.id && (
+                        <span className="material-symbols-outlined text-[16px]">check</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filtered.map((apt) => (
-            <div
-              key={apt.id}
-              className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E3EF]/80 flex flex-col gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <SafeImage
-                    src={apt.doctor.photoUrl}
-                    alt={apt.doctor.name}
-                    className="w-12 h-12 rounded-xl object-cover shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-bold text-[#001630] truncate">
-                      {apt.doctor.name}
-                    </h3>
-                    <p className="text-[12px] text-[#546882] truncate">
-                      {apt.doctor.specialty} • {apt.mode === 'opd' ? 'OPD Visit' : 'Video Consult'}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                    apt.status === 'Confirmed'
-                      ? 'bg-[#127A48]/10 text-[#127A48]'
-                      : 'bg-slate-100 text-slate-600'
+        {/* Category Tabs Bar matching Book Test & Packages */}
+        <div className="px-4 pt-2 bg-gradient-to-r from-[#EEF4FB] via-[#F1F3FC] to-[#FCEEEB]">
+          <div className="grid grid-cols-5 gap-1">
+            {[
+              { id: 'all' as BookingFilterTab, label: 'All', icon: 'biotech', color: 'text-[#046C4E]' },
+              { id: 'doctor' as BookingFilterTab, label: 'Doctor', icon: 'medical_services', color: 'text-[#125db2]' },
+              { id: 'test' as BookingFilterTab, label: 'Test', icon: 'science', color: 'text-[#1D63B8]' },
+              { id: 'profile' as BookingFilterTab, label: 'Full Profile', icon: 'monitor_heart', color: 'text-[#4F46E5]' },
+              { id: 'packages' as BookingFilterTab, label: 'Packages', icon: 'inventory_2', color: 'text-[#D97706]' },
+            ].map((item) => {
+              const active = categoryTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCategoryTab(item.id)}
+                  className={`relative pt-2.5 pb-2 px-0.5 flex flex-col items-center justify-center gap-1 rounded-t-2xl transition-all cursor-pointer ${
+                    active
+                      ? 'bg-white shadow-[0_-2px_10px_rgba(11,43,78,0.04)]'
+                      : 'bg-transparent hover:bg-white/40'
                   }`}
                 >
-                  {apt.status}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 bg-[#F5F8FC] rounded-xl p-3 text-[12px]">
-                <div>
-                  <span className="text-[#546882] block">Date &amp; Time</span>
-                  <span className="font-bold text-[#001630]">
-                    {apt.dateLabel}, {apt.timeSlot}
+                  <span className={`material-symbols-outlined text-[20px] ${item.color}`}>
+                    {item.icon}
                   </span>
-                </div>
-                <div>
-                  <span className="text-[#546882] block">Token / Ref</span>
-                  <span className="font-bold text-[#125db2] font-mono">
-                    {apt.tokenNumber} • {apt.ref}
+                  <span
+                    className={`text-[10.5px] sm:text-[11.5px] leading-tight whitespace-nowrap ${
+                      active ? 'font-bold text-[#0D1B2A]' : 'font-medium text-[#475569]'
+                    }`}
+                  >
+                    {item.label}
                   </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[12px] text-[#546882]">
-                <span>Patient: {apt.patient.name}</span>
-                <span className="font-bold text-[#001630] tabular-nums">
-                  ₹{apt.feePaid.toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              {apt.status === 'Confirmed' && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onCancelAppointment(apt.id)}
-                    className="h-9 rounded-xl bg-red-50 hover:bg-red-100 text-[#C5221F] text-[12.5px] font-semibold cursor-pointer"
-                  >
-                    Cancel Slot
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onViewPass(apt)}
-                    className="h-9 rounded-xl bg-[#001630] hover:bg-[#125db2] text-white text-[12.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
-                    <span>View E-Pass</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+                  <span
+                    className={`h-[2.5px] w-5 rounded-full mt-0.5 transition-opacity ${
+                      active ? 'bg-[#D93025] opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {filtered.length === 0 && (
-          <div className="bg-white rounded-2xl p-8 text-center shadow-sm">
-            <span className="material-symbols-outlined text-[36px] text-[#125db2]">event_busy</span>
-            <p className="text-[15px] font-bold text-[#001630] mt-2">
-              No {tab} appointments found
+        <main className="px-4 pt-4 space-y-4">
+          {/* Status Filter & Results Count Row */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-[12.5px] font-medium text-[#475569]">
+              Showing {totalShown} {totalShown === 1 ? 'Booking' : 'Bookings'}
             </p>
-            <button
-              type="button"
-              onClick={onBookNew}
-              className="mt-4 px-5 py-2.5 rounded-xl bg-[#001630] text-white text-[13px] font-semibold cursor-pointer"
-            >
-              Book Doctor Appointment
-            </button>
+            <div className="inline-flex p-1 bg-white border border-[#E5ECF4] rounded-xl shadow-xs">
+              <button
+                type="button"
+                onClick={() => setStatusTab('upcoming')}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
+                  statusTab === 'upcoming'
+                    ? 'bg-[#001630] text-white shadow-xs'
+                    : 'text-[#546882] hover:text-[#001630]'
+                }`}
+              >
+                Upcoming ({totalUpcomingCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusTab('past')}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
+                  statusTab === 'past'
+                    ? 'bg-[#001630] text-white shadow-xs'
+                    : 'text-[#546882] hover:text-[#001630]'
+                }`}
+              >
+                Past / Cancelled ({totalPastCount})
+              </button>
+            </div>
           </div>
-        )}
-      </main>
+
+          {totalShown > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Doctor Appointment Cards */}
+              {filteredAppointments.map((apt) => (
+                <div
+                  key={apt.id}
+                  className="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(11,43,78,0.05)] border border-[#E5ECF4]/90 flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <SafeImage
+                        src={apt.doctor.photoUrl}
+                        alt={apt.doctor.name}
+                        className="w-12 h-12 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#EAF3FF] text-[#125db2] text-[9.5px] font-bold uppercase tracking-wide mb-0.5">
+                          Doctor Appointment
+                        </span>
+                        <h3 className="text-[15px] font-bold text-[#001630] truncate">
+                          {apt.doctor.name}
+                        </h3>
+                        <p className="text-[12px] text-[#546882] truncate">
+                          {apt.doctor.specialty} • {apt.mode === 'opd' ? 'OPD Visit' : 'Video Consult'}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                        apt.status === 'Confirmed'
+                          ? 'bg-[#127A48]/10 text-[#127A48]'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {apt.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 bg-[#F5F8FC] rounded-xl p-3 text-[12px]">
+                    <div>
+                      <span className="text-[#546882] block">Date &amp; Time</span>
+                      <span className="font-bold text-[#001630]">
+                        {apt.dateLabel}, {apt.timeSlot}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#546882] block">Token / Ref</span>
+                      <span className="font-bold text-[#125db2] font-mono">
+                        {apt.tokenNumber} • {apt.ref}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[12px] text-[#546882]">
+                    <span>Patient: {apt.patient.name}</span>
+                    <span className="font-bold text-[#001630] tabular-nums">
+                      ₹{apt.feePaid.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  {apt.status === 'Confirmed' && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onCancelAppointment(apt.id)}
+                        className="h-9 rounded-xl bg-red-50 hover:bg-red-100 text-[#C5221F] text-[12.5px] font-semibold cursor-pointer"
+                      >
+                        Cancel Slot
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onViewPass(apt)}
+                        className="h-9 rounded-xl bg-[#001630] hover:bg-[#125db2] text-white text-[12.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
+                        <span>View E-Pass</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {/* Lab Test / Full Profile / Package Booking Cards */}
+              {filteredLabBookings.map((booking) => {
+                const totalParams = booking.items.reduce((sum, i) => sum + i.parametersCount, 0);
+                const categoryMeta =
+                  booking.primaryCategory === 'packages'
+                    ? {
+                        label: 'PACKAGE',
+                        icon: 'inventory_2',
+                        box: 'bg-[#FFF7E6] border-[#FDE68A]/80 text-[#D97706]',
+                        tag: 'bg-[#FEF3C7] text-[#B45309]',
+                      }
+                    : booking.primaryCategory === 'profile'
+                      ? {
+                          label: 'FULL PROFILE',
+                          icon: 'monitor_heart',
+                          box: 'bg-[#EEF0FF] border-[#DCE1FF] text-[#4F46E5]',
+                          tag: 'bg-[#EEF0FF] text-[#4F46E5]',
+                        }
+                      : {
+                          label: 'LAB TEST',
+                          icon: 'science',
+                          box: 'bg-[#EAF3FF] border-[#D3E6FF] text-[#1D63B8]',
+                          tag: 'bg-[#EAF3FF] text-[#1D63B8]',
+                        };
+
+                return (
+                  <div
+                    key={booking.id}
+                    className="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(11,43,78,0.05)] border border-[#E5ECF4]/90 flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${categoryMeta.box}`}
+                        >
+                          <span className="material-symbols-outlined text-[22px]">
+                            {categoryMeta.icon}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wide ${categoryMeta.tag}`}
+                            >
+                              {categoryMeta.label}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#EEF2F7] text-[#475569] text-[10px] font-semibold">
+                              {totalParams} Parameters
+                            </span>
+                          </div>
+                          <h3 className="text-[15px] font-bold text-[#0D1B2A] leading-snug mt-1">
+                            {booking.title}
+                          </h3>
+                          {booking.items.length > 1 && (
+                            <p className="text-[11.5px] text-[#64748B] truncate mt-0.5">
+                              {booking.items.map((i) => i.title).join(', ')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                          booking.status === 'Scheduled'
+                            ? 'bg-[#E3F6F0] text-[#046C4E]'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {booking.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E6F7EF] text-[#046C4E] text-[11px] font-semibold">
+                        <span className="material-symbols-outlined text-[13px]">
+                          {booking.collectionType === 'home' ? 'home_health' : 'domain'}
+                        </span>
+                        <span>{booking.locationLabel}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EAF3FF] text-[#1D63B8] text-[11px] font-semibold">
+                        <span className="material-symbols-outlined text-[13px]">schedule</span>
+                        <span>{booking.items[0]?.reportTime ?? 'Same-day Report'}</span>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 bg-[#F4F8FB] rounded-xl p-3 text-[12px]">
+                      <div>
+                        <span className="text-[#64748B] block">Collection Slot</span>
+                        <span className="font-bold text-[#0D1B2A]">
+                          {booking.dateLabel}, {booking.timeSlot}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#64748B] block">Booking Ref</span>
+                        <span className="font-bold text-[#046C4E] font-mono">{booking.ref}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[12px] text-[#546882]">
+                      <span>Patient: {booking.patient.name}</span>
+                      <span className="font-extrabold text-[#005A52] text-[14px] tabular-nums">
+                        ₹{booking.totalPaid.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+
+                    {booking.status === 'Scheduled' && (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => onCancelLabBooking(booking.id)}
+                          className="h-9 rounded-xl bg-red-50 hover:bg-red-100 text-[#C5221F] text-[12.5px] font-semibold cursor-pointer"
+                        >
+                          Cancel Slot
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onViewLabPass(booking)}
+                          className="h-9 rounded-xl bg-[#00695C] hover:bg-[#00554A] text-white text-[12.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
+                          <span>View E-Pass</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {totalShown === 0 && (
+            <div className="bg-white rounded-2xl p-8 text-center shadow-sm border border-[#E5ECF4]">
+              <span className="material-symbols-outlined text-[36px] text-[#00695C]">
+                event_busy
+              </span>
+              <p className="text-[15px] font-bold text-[#0D1B2A] mt-2">
+                No {statusTab} bookings found
+              </p>
+              <p className="text-[12.5px] text-[#64748B] mt-1">
+                Book a doctor consultation or schedule a NABL lab test, profile, or health package.
+              </p>
+              <div className="flex items-center justify-center gap-2.5 mt-4 flex-wrap">
+                <button
+                  type="button"
+                  onClick={onBookNew}
+                  className="px-4 py-2.5 rounded-xl bg-[#001630] hover:bg-[#125db2] text-white text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Book Doctor
+                </button>
+                <button
+                  type="button"
+                  onClick={onBookLab}
+                  className="px-4 py-2.5 rounded-xl bg-[#00695C] hover:bg-[#00554A] text-white text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Book Test / Package
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

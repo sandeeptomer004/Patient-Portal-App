@@ -9,10 +9,12 @@ export type AppScreen =
   | 'select-doctor'
   | 'book-appointment'
   | 'booking-confirmed'
+  | 'lab-booking-confirmed'
   | 'bookings-hub'
   | 'clinical-records'
   | 'billing-wallet'
   | 'vital-tracker'
+  | 'log-vital'
   | 'health-packages'
   | 'ip-care'
   | 'family-members'
@@ -131,6 +133,11 @@ export interface VitalEntry {
   sugarFasting: number;
   pulse: number;
   spo2: number;
+  temperature?: number;
+  source?: string;
+  notes?: string;
+  category?: 'bp' | 'hr' | 'sugar' | 'spo2-temp';
+  sugarType?: 'Fasting' | 'Post-Meal' | 'Random';
 }
 
 export interface WalletTransaction {
@@ -153,3 +160,34 @@ export interface HealthPackageItem {
   badge: string;
   fastingRequired: boolean;
 }
+
+export type LabItemCategory = 'test' | 'profile' | 'packages';
+
+export interface LabBookedItemSummary {
+  id: string;
+  title: string;
+  category: LabItemCategory;
+  parametersCount: number;
+  offerPrice: number;
+  reportTime: string;
+}
+
+export interface LabBookingRecord {
+  id: string;
+  ref: string;
+  title: string;
+  items: LabBookedItemSummary[];
+  primaryCategory: LabItemCategory;
+  collectionType: 'home' | 'hospital';
+  locationLabel: string;
+  dateLabel: string;
+  timeSlot: string;
+  patient: PatientProfile;
+  totalPaid: number;
+  status: 'Scheduled' | 'Completed' | 'Cancelled';
+  txnId: string;
+  invoiceNo: string;
+  paidViaWallet: boolean;
+  bookedAt: string;
+}
+

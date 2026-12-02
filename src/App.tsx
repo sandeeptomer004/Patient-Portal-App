@@ -13,21 +13,28 @@ import {
   DoctorSelectionScreen,
   SelectSpecialtyScreen,
 } from './components/BookingFlowScreens';
-import { BookTestPackagesScreen } from './components/BookTestPackagesScreen';
+import {
+  BillingTab,
+  BillingWalletScreen,
+  MedicalRecordsScreen,
+} from './components/BillingAndRecordsScreens';
+import {
+  BookTestPackagesScreen,
+  LabBookingConfirmedScreen,
+  LabBookingPayload,
+} from './components/BookTestPackagesScreen';
 import { BottomNavAndCallSheet } from './components/BottomNavAndCallSheet';
 import { SafeImage } from './components/BrandMark';
 import { DashboardScreen } from './components/DashboardScreen';
 import { NavigationDrawer } from './components/NavigationDrawer';
 import { SplashScreen } from './components/SplashScreen';
+import { LogVitalScreen, VitalTrackerScreen } from './components/VitalTrackerScreens';
 import {
-  BillingWalletView,
   BookingsHubView,
-  ClinicalRecordsView,
   FamilyMembersView,
   HelpSupportView,
   IpCareView,
   SettingsSecurityView,
-  VitalTrackerView,
 } from './components/SecondaryViews';
 import {
   DOCTORS_LIST,
@@ -44,6 +51,7 @@ import {
   AppointmentRecord,
   ConsultationMode,
   DoctorItem,
+  LabBookingRecord,
   LabReportItem,
   LanguageCode,
   PatientProfile,
@@ -103,6 +111,11 @@ const AUTH_REQUIRED_PROMPTS: Partial<Record<AppScreen, { title: string; message:
     message:
       'Sign in to log and monitor your personal blood pressure, blood sugar, heart rate, and SpO2 history.',
   },
+  'log-vital': {
+    title: 'Sign In to Log Vital Readings',
+    message:
+      'Sign in to record your blood pressure, heart rate, blood sugar, and SpO2 measurements.',
+  },
   'ip-care': {
     title: 'Sign In to Track In-Patient Care',
     message:
@@ -149,6 +162,7 @@ export default function App() {
   const [walletBalance, setWalletBalance] = useState<number>(1050000);
   const [transactions, setTransactions] = useState<WalletTransaction[]>(INITIAL_TRANSACTIONS);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [labBookings, setLabBookings] = useState<LabBookingRecord[]>([]);
   const [reports, setReports] = useState<LabReportItem[]>(INITIAL_LAB_REPORTS);
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>(INITIAL_PRESCRIPTIONS);
   const [vitals, setVitals] = useState<VitalEntry[]>(INITIAL_VITALS);
@@ -159,6 +173,9 @@ export default function App() {
   const [confirmedAppointment, setConfirmedAppointment] = useState<AppointmentRecord>(
     INITIAL_APPOINTMENTS[0]
   );
+  const [confirmedLabBooking, setConfirmedLabBooking] = useState<LabBookingRecord | null>(null);
+  const [logVitalTab, setLogVitalTab] = useState<'bp' | 'hr' | 'sugar' | 'spo2-temp'>('bp');
+  const [billingInitialTab, setBillingInitialTab] = useState<BillingTab>('transactions');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -186,7 +203,9 @@ export default function App() {
     patients.find((p) => p.id === activePatientId) ?? patients[0];
   const displayPatient = isGuest ? GUEST_PROFILE : activePatient;
 
-  const upcomingCount = appointments.filter((a) => a.status === 'Confirmed').length;
+  const upcomingCount =
+    appointments.filter((a) => a.status === 'Confirmed').length +
+    labBookings.filter((b) => b.status === 'Scheduled').length;
   const newReportsCount = reports.filter((r) => r.status === 'New').length;
 
   const promptLogin = (title: string, message: string, returnScreen?: AppScreen) => {
@@ -217,6 +236,9 @@ export default function App() {
     }
     if (nextScreen === 'family-members') {
       setFamilyReturnScreen('dashboard');
+    }
+    if (nextScreen === 'billing-wallet') {
+      setBillingInitialTab('transactions');
     }
     if (opts?.specialty) {
       setSelectedSpecialty(opts.specialty);
@@ -321,34 +343,60 @@ export default function App() {
     notify(`₹${amount.toLocaleString('en-IN')} added to My WalleTree`);
   };
 
-  const handleBookPackage = (title: string, price: number) => {
+  const handleBookPackage = (payload: LabBookingPayload) => {
     if (isGuest) {
       promptLogin(
         'Sign In to Book Health Package',
-        `Log in or register to book ${title} and schedule your NABL lab sample collection.`,
+        `Log in or register to book ${payload.title} and schedule your NABL lab sample collection.`,
         'health-packages'
       );
       return;
     }
-    if (walletBalance < price) {
+    if (walletBalance < payload.totalPrice) {
       notify('Insufficient WalleTree balance. Please top up first.');
       setTopUpOpen(true);
       return;
     }
-    setWalletBalance((prev) => prev - price);
+    const txnId = `TXN-WDL-${Math.floor(98230000 + Math.random() * 9000)}`;
+    const refCode = `WDL-LAB-${Math.floor(42100 + Math.random() * 5000)}`;
+    const invoiceNo = `WDL-LAB-INV-2024-${Math.floor(61200 + Math.random() * 900)}`;
+
+    const newLabBooking: LabBookingRecord = {
+      id: `lab-${Date.now()}`,
+      ref: refCode,
+      title: payload.title,
+      items: payload.items,
+      primaryCategory: payload.primaryCategory,
+      collectionType: payload.collectionType,
+      locationLabel: payload.locationLabel,
+      dateLabel: payload.dateLabel,
+      timeSlot: payload.timeSlot,
+      patient: activePatient,
+      totalPaid: payload.totalPrice,
+      status: 'Scheduled',
+      txnId,
+      invoiceNo,
+      paidViaWallet: true,
+      bookedAt: 'Just now',
+    };
+
+    setWalletBalance((prev) => prev - payload.totalPrice);
     setTransactions((prev) => [
       {
         id: `tx-${Date.now()}`,
-        title,
-        subtitle: 'NABL Diagnostics Package • WalleTree 1-Tap',
-        amount: price,
+        title: payload.title,
+        subtitle: `${payload.locationLabel} • WalleTree 1-Tap`,
+        amount: payload.totalPrice,
         type: 'debit',
-        date: 'Just now',
-        ref: `TXN-WDL-${Math.floor(98230000 + Math.random() * 9000)}`,
+        date: payload.dateLabel,
+        ref: txnId,
       },
       ...prev,
     ]);
-    notify(`${title} booked! Sample collection slot sent via SMS.`);
+    setLabBookings((prev) => [newLabBooking, ...prev]);
+    setConfirmedLabBooking(newLabBooking);
+    notify(`${payload.title} confirmed for ${payload.dateLabel}!`);
+    setScreen('lab-booking-confirmed');
   };
 
   const isAuthScreen = [
@@ -456,13 +504,30 @@ export default function App() {
           onCampusChange={setCampus}
           walletBalance={walletBalance}
           appointments={appointments}
+          labBookings={labBookings}
           newReportsCount={newReportsCount}
           onOpenDrawer={() => setDrawerOpen(true)}
           onNavigate={handleNavigate}
+          onOpenConsumableBill={() => {
+            if (isGuest) {
+              promptLogin(
+                'Sign In to View Consumable Bills',
+                'Log in to review itemized hospital consumable bills, receipts, and WalleTree payments.',
+                'billing-wallet'
+              );
+              return;
+            }
+            setBillingInitialTab('hospital-bill');
+            setScreen('billing-wallet');
+          }}
           onPromptLogin={promptLogin}
           onViewPass={(apt) => {
             setConfirmedAppointment(apt);
             setScreen('booking-confirmed');
+          }}
+          onViewLabPass={(booking) => {
+            setConfirmedLabBooking(booking);
+            setScreen('lab-booking-confirmed');
           }}
           onOpenTopUp={() => {
             if (isGuest) {
@@ -545,16 +610,30 @@ export default function App() {
         />
       )}
 
+      {screen === 'lab-booking-confirmed' && confirmedLabBooking && (
+        <LabBookingConfirmedScreen
+          booking={confirmedLabBooking}
+          walletBalance={walletBalance}
+          onNavigate={handleNavigate}
+          onNotify={notify}
+        />
+      )}
+
       {/* 4. Secondary Portal Hub Views */}
       {screen === 'bookings-hub' && (
         <BookingsHubView
           patient={activePatient}
           appointments={appointments}
+          labBookings={labBookings}
           onBack={() => setScreen('dashboard')}
           onOpenDrawer={() => setDrawerOpen(true)}
           onViewPass={(apt) => {
             setConfirmedAppointment(apt);
             setScreen('booking-confirmed');
+          }}
+          onViewLabPass={(booking) => {
+            setConfirmedLabBooking(booking);
+            setScreen('lab-booking-confirmed');
           }}
           onCancelAppointment={(id) => {
             setAppointments((prev) =>
@@ -564,17 +643,27 @@ export default function App() {
             );
             notify('Appointment slot cancelled. Refund initiated to WalleTree.');
           }}
+          onCancelLabBooking={(id) => {
+            setLabBookings((prev) =>
+              prev.map((item) =>
+                item.id === id ? { ...item, status: 'Cancelled' } : item
+              )
+            );
+            notify('Lab booking cancelled. Refund initiated to WalleTree.');
+          }}
           onBookNew={() => setScreen('select-specialty')}
+          onBookLab={() => setScreen('health-packages')}
         />
       )}
 
       {screen === 'clinical-records' && (
-        <ClinicalRecordsView
+        <MedicalRecordsScreen
           patient={activePatient}
+          allPatients={patients}
+          onSwitchPatient={setActivePatientId}
           reports={reports}
           prescriptions={prescriptions}
           onBack={() => setScreen('dashboard')}
-          onOpenDrawer={() => setDrawerOpen(true)}
           onMarkReportRead={(id) => {
             setReports((prev) =>
               prev.map((r) => (r.id === id ? { ...r, status: 'Reviewed' } : r))
@@ -586,28 +675,47 @@ export default function App() {
             );
             notify('Pharmacy refill request placed for home delivery.');
           }}
+          onNotify={notify}
         />
       )}
 
       {screen === 'billing-wallet' && (
-        <BillingWalletView
+        <BillingWalletScreen
+          key={billingInitialTab}
           patient={activePatient}
           walletBalance={walletBalance}
           transactions={transactions}
+          initialTab={billingInitialTab}
           onBack={() => setScreen('dashboard')}
-          onOpenDrawer={() => setDrawerOpen(true)}
           onOpenTopUp={() => setTopUpOpen(true)}
+          onNotify={notify}
         />
       )}
 
       {screen === 'vital-tracker' && (
-        <VitalTrackerView
+        <VitalTrackerScreen
           patient={activePatient}
           vitals={vitals}
-          onAddVital={(v) => setVitals((prev) => [v, ...prev])}
           onBack={() => setScreen('dashboard')}
-          onOpenDrawer={() => setDrawerOpen(true)}
+          onOpenLogVital={(tab) => {
+            setLogVitalTab(tab ?? 'bp');
+            setScreen('log-vital');
+          }}
           onNotify={notify}
+        />
+      )}
+
+      {screen === 'log-vital' && (
+        <LogVitalScreen
+          patient={activePatient}
+          latestVital={vitals[0]}
+          initialTab={logVitalTab}
+          onBack={() => setScreen('vital-tracker')}
+          onSaveVital={(entry) => {
+            setVitals((prev) => [entry, ...prev]);
+            notify('New vital reading saved to your health log');
+            setScreen('vital-tracker');
+          }}
         />
       )}
 

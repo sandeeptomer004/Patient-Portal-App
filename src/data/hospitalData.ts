@@ -543,9 +543,45 @@ export const INITIAL_PRESCRIPTIONS: PrescriptionItem[] = [
 ];
 
 export const INITIAL_VITALS: VitalEntry[] = [
-  { id: 'v1', recordedAt: 'Today, 08:15 AM', bpSystolic: 126, bpDiastolic: 80, sugarFasting: 102, pulse: 72, spo2: 98 },
-  { id: 'v2', recordedAt: '22 Oct, 08:30 AM', bpSystolic: 130, bpDiastolic: 82, sugarFasting: 108, pulse: 74, spo2: 98 },
-  { id: 'v3', recordedAt: '19 Oct, 08:10 AM', bpSystolic: 128, bpDiastolic: 80, sugarFasting: 104, pulse: 71, spo2: 99 },
+  {
+    id: 'v1',
+    recordedAt: 'Today, 08:30 AM',
+    bpSystolic: 118,
+    bpDiastolic: 78,
+    sugarFasting: 94,
+    pulse: 72,
+    spo2: 98,
+    temperature: 98.4,
+    source: 'Home Monitor',
+    category: 'bp',
+    sugarType: 'Fasting',
+  },
+  {
+    id: 'v2',
+    recordedAt: 'Today, 07:45 AM',
+    bpSystolic: 120,
+    bpDiastolic: 79,
+    sugarFasting: 94,
+    pulse: 70,
+    spo2: 99,
+    temperature: 98.2,
+    source: 'Fasting',
+    category: 'sugar',
+    sugarType: 'Fasting',
+  },
+  {
+    id: 'v3',
+    recordedAt: '12 Oct 2024',
+    bpSystolic: 122,
+    bpDiastolic: 80,
+    sugarFasting: 98,
+    pulse: 74,
+    spo2: 98,
+    temperature: 98.5,
+    source: 'Woodlands Alipore',
+    category: 'bp',
+    sugarType: 'Fasting',
+  },
 ];
 
 export const INITIAL_TRANSACTIONS: WalletTransaction[] = [

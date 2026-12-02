@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { HOSPITAL_CAMPUSES, STITCH_IMAGES } from '../data/hospitalData';
-import { AppScreen, AppointmentRecord, PatientProfile } from '../types';
+import { AppScreen, AppointmentRecord, LabBookingRecord, PatientProfile } from '../types';
 import { BrandWordmark, SafeImage } from './BrandMark';
 
 interface DashboardScreenProps {
@@ -12,10 +12,13 @@ interface DashboardScreenProps {
   onCampusChange: (campus: string) => void;
   walletBalance: number;
   appointments: AppointmentRecord[];
+  labBookings: LabBookingRecord[];
   newReportsCount: number;
   onOpenDrawer: () => void;
   onNavigate: (screen: AppScreen, opts?: { specialty?: string }) => void;
+  onOpenConsumableBill: () => void;
   onViewPass: (apt: AppointmentRecord) => void;
+  onViewLabPass: (booking: LabBookingRecord) => void;
   onOpenTopUp: () => void;
   onPromptLogin: (title: string, message: string, returnScreen?: AppScreen) => void;
   onNotify: (msg: string) => void;
@@ -29,10 +32,13 @@ export function DashboardScreen({
   campus,
   onCampusChange,
   appointments,
+  labBookings,
   newReportsCount,
   onOpenDrawer,
   onNavigate,
+  onOpenConsumableBill,
   onViewPass,
+  onViewLabPass,
   onPromptLogin,
   onNotify,
 }: DashboardScreenProps) {
@@ -40,6 +46,9 @@ export function DashboardScreen({
   const [showCampusMenu, setShowCampusMenu] = useState(false);
   const [showPatientSwitcher, setShowPatientSwitcher] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showMoreServices, setShowMoreServices] = useState(false);
+  const [showPhysicianOrders, setShowPhysicianOrders] = useState(false);
+  const [showEducationFeeds, setShowEducationFeeds] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -58,6 +67,11 @@ export function DashboardScreen({
         .filter((a) => a.status === 'Confirmed')
         .sort((a, b) => dateRank(a.dateLabel) - dateRank(b.dateLabel));
   const upcomingApt = confirmedAppointments[0];
+
+  const scheduledLabBookings = isGuest
+    ? []
+    : labBookings.filter((b) => b.status === 'Scheduled');
+  const upcomingLab = scheduledLabBookings[0];
 
   return (
     <div className="min-h-screen bg-[#f9f9ff] text-[#0b1c31] flex flex-col pb-28">
@@ -438,6 +452,93 @@ export function DashboardScreen({
                 </div>
               </div>
             )}
+
+            {/* Booked Test / Full Profile / Package Card */}
+            {upcomingLab && (
+              <div className="relative w-full rounded-2xl overflow-hidden bg-white border border-[#057A55]/25 p-3.5 shadow-[0_2px_12px_rgba(11,43,78,0.06)] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#057A55] animate-pulse" />
+                    <h3 className="text-[13px] font-bold text-[#001630] tracking-tight">
+                      My Lab Booking
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-[#E3F6F0] text-[#046C4E] text-[10px] font-bold">
+                      {scheduledLabBookings.length > 1
+                        ? `Next (${scheduledLabBookings.length} Active)`
+                        : upcomingLab.primaryCategory === 'packages'
+                          ? 'Package'
+                          : upcomingLab.primaryCategory === 'profile'
+                            ? 'Full Profile'
+                            : 'Lab Test'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('bookings-hub')}
+                    className="text-[11.5px] font-semibold text-[#046C4E] hover:underline flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <span>View All</span>
+                    <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                      upcomingLab.primaryCategory === 'packages'
+                        ? 'bg-[#FFF7E6] border-[#FDE68A]/80 text-[#D97706]'
+                        : upcomingLab.primaryCategory === 'profile'
+                          ? 'bg-[#EEF0FF] border-[#DCE1FF] text-[#4F46E5]'
+                          : 'bg-[#EAF3FF] border-[#D3E6FF] text-[#1D63B8]'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[22px]">
+                      {upcomingLab.primaryCategory === 'packages'
+                        ? 'inventory_2'
+                        : upcomingLab.primaryCategory === 'profile'
+                          ? 'monitor_heart'
+                          : 'science'}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-bold text-[#001630] truncate leading-snug">
+                      {upcomingLab.title}
+                    </p>
+                    <p className="text-[11.5px] text-[#546882] truncate">
+                      {upcomingLab.items.reduce((sum, i) => sum + i.parametersCount, 0)} Parameters •{' '}
+                      {upcomingLab.collectionType === 'home' ? 'Home Visit' : 'Hospital Visit'}
+                    </p>
+                    <p className="text-[11px] text-[#046C4E] font-semibold mt-0.5 truncate">
+                      Patient: {upcomingLab.patient.name} • ₹{upcomingLab.totalPaid.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 bg-[#EFFAF5] rounded-xl px-3 py-2 border border-[#057A55]/15">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="material-symbols-outlined text-[17px] text-[#046C4E] shrink-0">
+                      {upcomingLab.collectionType === 'home' ? 'home_health' : 'domain'}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-bold text-[#001630] truncate tabular-nums">
+                        {upcomingLab.dateLabel}, {upcomingLab.timeSlot}
+                      </p>
+                      <p className="text-[10.5px] text-[#546882] truncate">
+                        {upcomingLab.locationLabel} • Ref {upcomingLab.ref}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onViewLabPass(upcomingLab)}
+                    className="h-8 px-3 rounded-lg bg-[#00695C] hover:bg-[#00554A] text-white text-[11.5px] font-semibold flex items-center gap-1 shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">qr_code_2</span>
+                    <span>E-Pass</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column on Desktop: Auto-Slide Hospital Promotional Ads Carousel + Upcoming Strip */}
@@ -687,21 +788,127 @@ export function DashboardScreen({
             </span>
           </button>
 
-          {/* 6. More Services */}
-          <button
-            type="button"
-            onClick={onOpenDrawer}
-            className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-[#FFF4E5] flex items-center justify-center text-[#B45309] relative mb-2.5 group-hover:scale-105 transition-transform">
-              <span className="material-symbols-outlined material-symbols-filled text-[28px]">apps</span>
-            </div>
-            <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
-              More
-              <br />
-              Services
-            </span>
-          </button>
+          {/* 6. More Services Toggle OR Expanded 4 Services + Hide Button */}
+          {!showMoreServices ? (
+            <button
+              type="button"
+              onClick={() => setShowMoreServices(true)}
+              className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-[#FFF4E5] flex items-center justify-center text-[#B45309] relative mb-2.5 group-hover:scale-105 transition-transform">
+                <span className="material-symbols-outlined material-symbols-filled text-[28px]">
+                  apps
+                </span>
+              </div>
+              <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                More
+                <br />
+                Services
+              </span>
+            </button>
+          ) : (
+            <>
+              {/* 6. Physician Order */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (isGuest) {
+                    onPromptLogin(
+                      'Sign In to View Physician Orders',
+                      'Log in with your mobile number or mPIN to view active diagnostic and medication orders from your doctor.',
+                      'dashboard'
+                    );
+                    return;
+                  }
+                  setShowPhysicianOrders(true);
+                }}
+                className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#EEF0FF] flex items-center justify-center text-[#4F46E5] relative mb-2.5 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined material-symbols-filled text-[28px]">
+                    clinical_notes
+                  </span>
+                </div>
+                <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                  Physician
+                  <br />
+                  Order
+                </span>
+              </button>
+
+              {/* 7. Consumable Bill */}
+              <button
+                type="button"
+                onClick={onOpenConsumableBill}
+                className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#FFF7E6] flex items-center justify-center text-[#D97706] relative mb-2.5 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined material-symbols-filled text-[28px]">
+                    receipt_long
+                  </span>
+                </div>
+                <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                  Consumable
+                  <br />
+                  Bill
+                </span>
+              </button>
+
+              {/* 8. Education Feeds */}
+              <button
+                type="button"
+                onClick={() => setShowEducationFeeds(true)}
+                className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#E6F7EF] flex items-center justify-center text-[#046C4E] relative mb-2.5 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined material-symbols-filled text-[28px]">
+                    menu_book
+                  </span>
+                </div>
+                <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                  Education
+                  <br />
+                  Feeds
+                </span>
+              </button>
+
+              {/* 9. My Documents */}
+              <button
+                type="button"
+                onClick={() => onNavigate('clinical-records')}
+                className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#EAF3FF] flex items-center justify-center text-[#1D63B8] relative mb-2.5 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined material-symbols-filled text-[28px]">
+                    folder_shared
+                  </span>
+                </div>
+                <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                  My
+                  <br />
+                  Documents
+                </span>
+              </button>
+
+              {/* 10. Hide / Show Less Services */}
+              <button
+                type="button"
+                onClick={() => setShowMoreServices(false)}
+                className="group flex flex-col items-center text-center p-3 lg:p-4 rounded-2xl bg-white shadow-[0_2px_8px_rgba(11,43,78,0.04)] hover:shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-[#FFF4E5] flex items-center justify-center text-[#B45309] relative mb-2.5 group-hover:scale-105 transition-transform">
+                  <span className="material-symbols-outlined text-[28px] font-bold">
+                    expand_less
+                  </span>
+                </div>
+                <span className="text-[12px] text-[#001630] font-semibold leading-tight line-clamp-2">
+                  Show
+                  <br />
+                  Less
+                </span>
+              </button>
+            </>
+          )}
         </div>
 
       </main>
@@ -787,6 +994,144 @@ export function DashboardScreen({
               <span className="material-symbols-outlined text-[18px]">person_add</span>
               <span>Add New Member</span>
             </button>
+          </div>
+        </div>
+      )}
+      {/* Physician Orders Modal */}
+      {showPhysicianOrders && (
+        <div
+          onClick={() => setShowPhysicianOrders(false)}
+          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[#001630]/55 backdrop-blur-sm p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[85vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#D8E3EF]">
+              <div>
+                <h3 className="text-[16px] font-bold text-[#001630]">Physician Orders</h3>
+                <p className="text-[12px] text-[#546882]">
+                  Active clinical orders for {activePatient.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPhysicianOrders(false)}
+                className="w-8 h-8 rounded-full bg-[#eff3ff] flex items-center justify-center text-[#546882] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div className="py-4 space-y-3 overflow-y-auto flex-1 min-h-0">
+              {[
+                {
+                  id: 'po-1',
+                  title: 'Fasting Lipid Profile & HbA1c Follow-up',
+                  doctor: 'Dr. Atul Kumar Singh • Cardiology',
+                  status: 'Lab Order',
+                  due: 'Recommended within 7 days',
+                },
+                {
+                  id: 'po-2',
+                  title: 'Home Blood Pressure Morning Log (7 Days)',
+                  doctor: 'Dr. Rajesh Sengupta • Cardiology',
+                  status: 'Vitals Order',
+                  due: 'Log daily at 08:30 AM',
+                },
+              ].map((ord) => (
+                <div
+                  key={ord.id}
+                  className="rounded-2xl bg-[#F4F8FB] border border-[#E5ECF4] p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-[#EEF0FF] text-[#4F46E5] text-[10px] font-bold uppercase">
+                      {ord.status}
+                    </span>
+                    <span className="text-[11px] text-[#046C4E] font-semibold">{ord.due}</span>
+                  </div>
+                  <p className="text-[14px] font-bold text-[#001630]">{ord.title}</p>
+                  <p className="text-[12px] text-[#546882]">{ord.doctor}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPhysicianOrders(false);
+                      onNavigate(ord.id === 'po-1' ? 'health-packages' : 'vital-tracker');
+                    }}
+                    className="h-9 px-3.5 rounded-xl bg-[#00695C] hover:bg-[#00554A] text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    {ord.id === 'po-1' ? 'Book Ordered Test' : 'Open Vital Tracker'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Health Education Feeds Modal */}
+      {showEducationFeeds && (
+        <div
+          onClick={() => setShowEducationFeeds(false)}
+          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[#001630]/55 backdrop-blur-sm p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[85vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#D8E3EF]">
+              <div>
+                <h3 className="text-[16px] font-bold text-[#001630]">Education Feeds</h3>
+                <p className="text-[12px] text-[#546882]">
+                  Doctor-reviewed health guides from Woodlands Alipore
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEducationFeeds(false)}
+                className="w-8 h-8 rounded-full bg-[#eff3ff] flex items-center justify-center text-[#546882] cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div className="py-4 space-y-3 overflow-y-auto flex-1 min-h-0">
+              {[
+                {
+                  tag: 'HEART CARE',
+                  title: '5 Morning Habits to Keep Blood Pressure Under 120/80',
+                  author: 'Dr. Atul Kumar Singh • 3 min read',
+                  summary:
+                    'Reducing evening sodium, 25 minutes of brisk walking, and consistent morning BP tracking lower cardiovascular risk significantly.',
+                },
+                {
+                  tag: 'DIAGNOSTICS',
+                  title: 'Understanding Your HbA1c & Fasting Glucose Numbers',
+                  author: 'Woodlands Endocrinology Desk • 4 min read',
+                  summary:
+                    'Why a 90-day HbA1c check paired with fasting lipid monitoring gives the clearest picture of metabolic wellness.',
+                },
+                {
+                  tag: 'WELLNESS',
+                  title: 'Preparing for a Full Body Health Checkup',
+                  author: 'NABL Pathology Team • 2 min read',
+                  summary:
+                    'Maintain 8–10 hours of overnight fasting, drink plain water, and avoid strenuous exercise the morning before sample collection.',
+                },
+              ].map((feed, i) => (
+                <article
+                  key={i}
+                  className="rounded-2xl bg-[#F4F8FB] border border-[#E5ECF4] p-3.5 space-y-1.5"
+                >
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-[#E3F6F0] text-[#046C4E] text-[10px] font-bold uppercase">
+                    {feed.tag}
+                  </span>
+                  <h4 className="text-[14px] font-bold text-[#001630] leading-snug">
+                    {feed.title}
+                  </h4>
+                  <p className="text-[11.5px] font-semibold text-[#125db2]">{feed.author}</p>
+                  <p className="text-[12.5px] text-[#546882] leading-relaxed">{feed.summary}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       )}
