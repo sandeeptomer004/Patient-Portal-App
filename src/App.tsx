@@ -13,6 +13,7 @@ import {
   DoctorSelectionScreen,
   SelectSpecialtyScreen,
 } from './components/BookingFlowScreens';
+import { BookTestPackagesScreen } from './components/BookTestPackagesScreen';
 import { BottomNavAndCallSheet } from './components/BottomNavAndCallSheet';
 import { SafeImage } from './components/BrandMark';
 import { DashboardScreen } from './components/DashboardScreen';
@@ -23,7 +24,6 @@ import {
   BookingsHubView,
   ClinicalRecordsView,
   FamilyMembersView,
-  HealthPackagesView,
   HelpSupportView,
   IpCareView,
   SettingsSecurityView,
@@ -58,7 +58,6 @@ const BOTTOM_NAV_SCREENS: AppScreen[] = [
   'clinical-records',
   'billing-wallet',
   'vital-tracker',
-  'health-packages',
   'ip-care',
   'family-members',
   'settings-security',
@@ -613,11 +612,13 @@ export default function App() {
       )}
 
       {screen === 'health-packages' && (
-        <HealthPackagesView
+        <BookTestPackagesScreen
+          isGuest={isGuest}
           patient={displayPatient}
-          onBookPackage={handleBookPackage}
+          campus={campus}
           onBack={() => setScreen('dashboard')}
-          onOpenDrawer={() => setDrawerOpen(true)}
+          onBookPackage={handleBookPackage}
+          onPromptLogin={promptLogin}
         />
       )}
 
