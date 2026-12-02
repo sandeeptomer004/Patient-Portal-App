@@ -973,10 +973,10 @@ export function MedicalRecordsScreen({
         <div className="px-4 pt-2 bg-gradient-to-r from-[#EEF4FB] via-[#F1F3FC] to-[#FCEEEB]">
           <div className="grid grid-cols-4 gap-1">
             {[
+              { id: 'lab' as RecordsTab, label: 'Lab', icon: 'biotech', color: 'text-[#1D63B8]' },
               { id: 'diagnostic' as RecordsTab, label: 'Diagnostic', icon: 'radiology', color: 'text-[#046C4E]' },
               { id: 'prescription' as RecordsTab, label: 'Prescription', icon: 'prescriptions', color: 'text-[#4F46E5]' },
               { id: 'discharge' as RecordsTab, label: 'Discharge Summary', icon: 'assignment_turned_in', color: 'text-[#D97706]' },
-              { id: 'lab' as RecordsTab, label: 'Lab', icon: 'biotech', color: 'text-[#1D63B8]' },
             ].map((tab) => {
               const active = activeTab === tab.id;
               return (
